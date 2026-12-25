@@ -2,9 +2,6 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 const root = path.resolve(import.meta.dirname, '..');
 const slugs = ['dear-mother', 'aaron-sorkin', 'shooting-memories', 'tanim-noor', 'monihar', 'jafar-panahi', 'presidents-message'];
-export const transcriptionNotes = {
-  'jafar-panahi': 'পরিবেশক সংস্থার নামটি মুদ্রণে বিকৃত হরফে রয়েছে; অনুমান করে পূরণ করা হয়নি।',
-};
 const records = {};
 const destination = path.join(root, 'public/text');
 await mkdir(destination, { recursive: true });
@@ -13,7 +10,7 @@ for (const slug of slugs) {
   const [heading, ...body] = source.split(/\r?\n\s*\r?\n/);
   const [title, author] = heading.split(/\r?\n/);
   if (!title || !author || body.length < 3 || source.includes('�')) throw new Error(`Invalid Bangla transcript: ${slug}`);
-  records[slug] = { title, author, body, transcriptionNote: transcriptionNotes[slug] || '' };
+  records[slug] = { title, author, body, transcriptionNote: '' };
   await writeFile(path.join(destination, `${slug}.txt`), `${source}\n`, 'utf8');
 }
 await writeFile(path.join(root, 'public/bangla-articles.js'), `// Generated from reviewed content/bangla/*.txt by scripts/prepare-bangla.mjs.\nexport const banglaArticles = ${JSON.stringify(records, null, 2)};\n`, 'utf8');

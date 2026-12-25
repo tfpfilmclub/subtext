@@ -39,7 +39,7 @@ The original Bangla article titles and Bangla bylines were restored where the si
 ## Uncertain passages — no guessed completion
 
 - **p20, shooting memoir:** the user confirmed the makeup artist's name on 29 October 2026 as **বিন্তু আপু**. The reading edition and text download now include that name.
-- **p30, Panahi introduction:** the distributor's name appears as corrupt Bengali glyphs in the printed page. The reading edition uses `[মূল মুদ্রণে নামটি অস্পষ্ট]`; no distributor name has been inferred.
+- **p30, Panahi introduction:** the distributor is identified as NEON, confirmed by the editorial instruction for the reading edition.
 - **p14:** the phrase “গিভিং ইউরসেলফ আ লিভ” is retained as printed. It was not expanded or retranslated by conjecture.
 - **p19:** the unusual “শুট বাদ তো যাবেই” wording is retained rather than silently substituting “ক্লাস”. The author's separate approximately 14-day and 13-day recollections are both retained.
 - **pp27–28:** the “৫০ বছর” assertion, material names such as “ফ্লাইওভার”, opening date, seating capacities, film-title spellings, architectural claims and other historical assertions are retained as the author's published account. This is proofreading, not a new factual investigation.
@@ -47,6 +47,6 @@ The original Bangla article titles and Bangla bylines were restored where the si
 
 ## Images
 
-Four small story images were separately upscaled with the built-in image generation editing tool: `p09-02` (449×179 → 1986×792), `p11-02` (317×349 → 1195×1316), `p12-01` (629×290 → 1847×851), and `p15-02` (380×251 → 1543×1019). Variants are in `public/assets/enhanced/`, mapped in `public/image-enhancements.js`. They are labelled AI-upscaled on article pages with an original comparison link. AI upscaling can estimate detail; it is not newly recovered source detail. Original WebPs and all extracted originals remain unchanged.
+Four small story images were separately upscaled with the built-in image generation editing tool: `p09-02` (449×179 → 1986×792), `p11-02` (317×349 → 1195×1316), `p12-01` (629×290 → 1847×851), and `p15-02` (380×251 → 1543×1019). Variants are in `public/assets/enhanced/`, mapped in `public/image-enhancements.js`. Original WebPs and all extracted originals remain unchanged.
 
 Prompt set: identity-preserving, resolution-only archival upscale, preserve source aspect ratio/framing/composition/people/clothing/panel boundaries/colors; conservative deblocking and modest sharpening; keep unresolved details soft; no invented features, new objects, text, cropping, beautification or colorization. Each of the four source images was supplied as an edit target, and the results were visually reviewed before selection. The resulting PNGs were converted to WebP for web delivery. Sharing JPEGs were regenerated from the selected web artwork.

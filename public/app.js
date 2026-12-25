@@ -14,7 +14,7 @@ const currentPage = document.body.dataset.page;
 const pad = number => String(number).padStart(2, '0');
 
 if ($('#compact-header')) $('#compact-header').innerHTML = `<header class="compact-masthead wrap"><a class="compact-wordmark" href="index.html" aria-label="SUBTEXT home">SUBTEXT.</a><span class="eyebrow">A FILM MAGAZINE<br>BY FILM STUDENTS</span></header>`;
-if ($('#navigation')) $('#navigation').innerHTML = `<div class="nav-shell"><nav class="main-nav wrap" aria-label="Main navigation"><a href="index.html" class="nav-brand" aria-label="SUBTEXT home">S.</a><button class="menu-toggle" aria-expanded="false" aria-controls="nav-links">Menu <span aria-hidden="true">＋</span></button><div class="nav-links" id="nav-links"><a href="index.html#stories">The magazine</a><a href="index.html?filter=Essays#stories">Essays &amp; criticism</a><a href="index.html?filter=Interviews#stories">Conversations</a><a href="index.html#watchlist">Watchlists</a><a href="about.html">About</a></div><a class="nav-read" href="issue.html">READ ISSUE 01 <span aria-hidden="true">↗</span></a><button class="nav-search" id="open-search" aria-label="Search the magazine"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><span>Search</span><kbd>/</kbd></button></nav></div>`;
+if ($('#navigation')) $('#navigation').innerHTML = `<div class="nav-shell"><nav class="main-nav wrap" aria-label="Main navigation"><a href="index.html" class="nav-brand" aria-label="SUBTEXT home">S.</a><button class="menu-toggle" aria-expanded="false" aria-controls="nav-links">Menu <span aria-hidden="true">＋</span></button><div class="nav-links" id="nav-links"><a href="index.html#stories">The magazine</a><a href="index.html?filter=Essays#stories">Essays &amp; criticism</a><a href="index.html?filter=Interviews#stories">Conversations</a><a href="index.html#watchlist">Watchlists</a><a href="about.html">About</a></div><a class="nav-read" href="issue.html">READ ISSUE 01 <span aria-hidden="true">↗</span></a><button class="theme-toggle" id="theme-toggle" type="button" aria-pressed="false" aria-label="Switch to dark mode"><span aria-hidden="true">◐</span><span class="theme-toggle-label">Dark</span></button><button class="nav-search" id="open-search" aria-label="Search the magazine"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><span>Search</span><kbd>/</kbd></button></nav></div>`;
 if ($('#footer')) $('#footer').innerHTML = `<footer class="site-footer"><div class="wrap"><div class="footer-top"><p>A film magazine by film students.<br>From Dhaka, with a wider lens.</p><nav class="footer-links" aria-label="Footer"><a href="issue.html">Current issue</a><a href="about.html">Our story</a><a href="archive.html">Image archive</a><a href="mailto:tfpfilm.du@gmail.com">Contribute ↗</a></nav></div><a href="index.html" class="footer-wordmark" aria-label="SUBTEXT home">SUBTEXT.</a><div class="footer-bottom"><span>© 2026 SUBTEXT · TFP Film Club · University of Dhaka</span><span>ISSN 3134-7878 <span aria-hidden="true"> / </span> <a href="editions/subtext-vol-01-issue-01.pdf" download>Download the inaugural issue ↓</a></span></div></div></footer>`;
 
 $('.menu-toggle')?.addEventListener('click', event => {
@@ -23,6 +23,25 @@ $('.menu-toggle')?.addEventListener('click', event => {
   toggle.setAttribute('aria-expanded', String(open));
   $('.main-nav').classList.toggle('menu-open', open);
   toggle.innerHTML = `Menu <span aria-hidden="true">${open ? '−' : '＋'}</span>`;
+});
+
+const themeKey = 'subtext-theme';
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  const toggle = $('#theme-toggle');
+  if (!toggle) return;
+  const dark = theme === 'dark';
+  toggle.setAttribute('aria-pressed', String(dark));
+  toggle.setAttribute('aria-label', `Switch to ${dark ? 'light' : 'dark'} mode`);
+  toggle.querySelector('.theme-toggle-label').textContent = dark ? 'Light' : 'Dark';
+}
+let savedTheme;
+try { savedTheme = localStorage.getItem(themeKey); } catch {}
+applyTheme(savedTheme === 'dark' ? 'dark' : 'light');
+$('#theme-toggle')?.addEventListener('click', () => {
+  const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  applyTheme(theme);
+  try { localStorage.setItem(themeKey, theme); } catch {}
 });
 
 function storyCard(story) { return renderStoryCard(story, escape, imageDescriptions); }

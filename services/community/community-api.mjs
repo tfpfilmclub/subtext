@@ -47,6 +47,23 @@ export async function handleCommunity(request, env) {
     if (!env.DB || !env.SESSION_SECRET) fail(503,'Community is temporarily unavailable.');
     const db = env.DB;
     const visitor = await session(env.SESSION_SECRET, (request.headers.get('Authorization') || '').replace(/^Bearer /,''));
+    async function commentThread(records) {
+      if (!records.length) return [];
+      const ids = records.map(record => record.id);
+      const marks = ids.map(() => '?').join(',');
+      const reactionRows = await db.prepare(`SELECT comment_id, reaction, COUNT(*) AS count FROM comment_reactions WHERE comment_id IN (${marks}) GROUP BY comment_id, reaction`).bind(...ids).all();
+      const mineRows = visitor ? await db.prepare(`SELECT comment_id, reaction FROM comment_reactions WHERE visitor = ? AND comment_id IN (${marks})`).bind(visitor,...ids).all() : {results:[]};
+      const replyRows = await db.prepare(`SELECT id, comment_id, visitor, name, text, created_at FROM comment_replies WHERE status = 'published' AND comment_id IN (${marks}) ORDER BY created_at ASC, id ASC`).bind(...ids).all();
+      const reactions = new Map(ids.map(id => [id,{like:0,dislike:0}]));
+      for (const row of reactionRows.results) reactions.get(row.comment_id)[row.reaction] = row.count;
+      const mine = new Map(mineRows.results.map(row => [row.comment_id,row.reaction]));
+      const replies = new Map(ids.map(id => [id,[]]));
+      for (const row of replyRows.results) {
+        const {visitor:writer,...reply} = row;
+        replies.get(row.comment_id).push({...reply,canDelete:!!visitor && writer === visitor});
+      }
+      return records.map(({visitor:writer,...comment}) => ({...comment,canDelete:!!visitor && writer === visitor,reactions:reactions.get(comment.id),myReaction:mine.get(comment.id) || null,replies:replies.get(comment.id)}));
+    }
     async function rateLimit(action, maximum) {
       const address = request.headers.get('cf-connecting-ip') || 'unknown';
       const bucket = await sign(env.SESSION_SECRET, `${action}:${address}`);
@@ -101,7 +118,7 @@ export async function handleCommunity(request, env) {
       if (!Number.isInteger(page) || page < 0 || page > 1000) fail(400,'Invalid page.');
       const comments = await db.prepare("SELECT id, name, text, created_at, visitor FROM comments WHERE story = ? AND status = 'published' ORDER BY created_at DESC, id DESC LIMIT 20 OFFSET ?").bind(slug,page*20).all();
       const total = await db.prepare("SELECT COUNT(*) AS count FROM comments WHERE story = ? AND status = 'published'").bind(slug).first();
-      return reply({reactions,myReaction:mine?.reaction || null,comments:comments.results.map(({visitor:writer,...comment})=>({...comment,canDelete:!!visitor && writer===visitor})),totalComments:total.count,page,hasMore:(page+1)*20<total.count});
+      return reply({reactions,myReaction:mine?.reaction || null,comments:await commentThread(comments.results),totalComments:total.count,page,hasMore:(page+1)*20<total.count});
     }
     if (url.pathname === '/api/comments' && request.method === 'POST') {
       if (!visitor || !origin) fail(401,'Refresh the page and try again.');
@@ -112,6 +129,39 @@ export async function handleCommunity(request, env) {
       await rateLimit('comment',6);
       const id = crypto.randomUUID();
       await db.prepare('INSERT INTO comments (id, story, visitor, name, text, created_at, status) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(id,data.story,visitor,name,text,new Date().toISOString(),'published').run();
+      return reply({id},201);
+    }
+    const commentReactionRoute = /^\/api\/comments\/([a-f0-9-]+)\/reactions$/.exec(url.pathname);
+    if (commentReactionRoute && request.method === 'POST') {
+      if (!visitor || !origin) fail(401,'Refresh the page and try again.');
+      const id = commentReactionRoute[1];
+      if (!UUID.test(id)) fail(404,'Comment not found.');
+      const comment = await db.prepare("SELECT id FROM comments WHERE id = ? AND status = 'published'").bind(id).first();
+      if (!comment) fail(404,'Comment not found.');
+      const data = await payload(request);
+      if (!['like','dislike',null].includes(data.reaction)) fail(400,'Invalid reaction.');
+      await rateLimit('comment-reaction',120);
+      if (data.reaction === null) await db.prepare('DELETE FROM comment_reactions WHERE comment_id = ? AND visitor = ?').bind(id,visitor).run();
+      else await db.prepare('INSERT INTO comment_reactions (comment_id, visitor, reaction) VALUES (?, ?, ?) ON CONFLICT(comment_id, visitor) DO UPDATE SET reaction = excluded.reaction').bind(id,visitor,data.reaction).run();
+      const rows = await db.prepare('SELECT reaction, COUNT(*) AS count FROM comment_reactions WHERE comment_id = ? GROUP BY reaction').bind(id).all();
+      const reactions = {like:0,dislike:0}; for (const row of rows.results) reactions[row.reaction] = row.count;
+      const mine = await db.prepare('SELECT reaction FROM comment_reactions WHERE comment_id = ? AND visitor = ?').bind(id,visitor).first();
+      return reply({reactions,myReaction:mine?.reaction || null});
+    }
+    const replyRoute = /^\/api\/comments\/([a-f0-9-]+)\/replies$/.exec(url.pathname);
+    if (replyRoute && request.method === 'POST') {
+      if (!visitor || !origin) fail(401,'Refresh the page and try again.');
+      const commentId = replyRoute[1];
+      if (!UUID.test(commentId)) fail(404,'Comment not found.');
+      const parent = await db.prepare("SELECT id FROM comments WHERE id = ? AND status = 'published'").bind(commentId).first();
+      if (!parent) fail(404,'Comment not found.');
+      const data = await payload(request);
+      const name = typeof data.name === 'string' ? data.name.trim().normalize('NFC') : '';
+      const text = typeof data.text === 'string' ? data.text.trim().normalize('NFC') : '';
+      if (!name || name.length > 60 || text.length < 2 || text.length > 1200 || data.website) fail(400,'Check the name and reply.');
+      await rateLimit('reply',12);
+      const id = crypto.randomUUID();
+      await db.prepare('INSERT INTO comment_replies (id, comment_id, visitor, name, text, created_at, status) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(id,commentId,visitor,name,text,new Date().toISOString(),'published').run();
       return reply({id},201);
     }
     const commentRoute = /^\/api\/comments\/([a-f0-9-]+)\/(delete|report)$/.exec(url.pathname);
@@ -133,10 +183,30 @@ export async function handleCommunity(request, env) {
       }
       return reply({ok:true});
     }
+    const replyActionRoute = /^\/api\/replies\/([a-f0-9-]+)\/(delete|report)$/.exec(url.pathname);
+    if (replyActionRoute && request.method === 'POST') {
+      if ((!visitor && !admin) || !origin) fail(401,'Refresh the page and try again.');
+      const [,id,action] = replyActionRoute;
+      if (!UUID.test(id)) fail(404,'Reply not found.');
+      const item = await db.prepare('SELECT visitor FROM comment_replies WHERE id = ?').bind(id).first();
+      if (!item) fail(404,'Reply not found.');
+      if (action === 'delete') {
+        if (!admin && item.visitor !== visitor) fail(403,'This is not your reply.');
+        await db.prepare("UPDATE comment_replies SET status = 'deleted', text = '', name = '' WHERE id = ?").bind(id).run();
+      } else {
+        if (!visitor) fail(401,'Refresh the page and try again.');
+        await rateLimit('reply-report',15);
+        await db.prepare('INSERT OR IGNORE INTO reply_reports (reply_id, visitor) VALUES (?, ?)').bind(id,visitor).run();
+        const reports = await db.prepare('SELECT COUNT(*) AS count FROM reply_reports WHERE reply_id = ?').bind(id).first();
+        if (reports.count >= 3) await db.prepare("UPDATE comment_replies SET status = 'hidden' WHERE id = ? AND status = 'published'").bind(id).run();
+      }
+      return reply({ok:true});
+    }
     if (url.pathname === '/api/moderation' && request.method === 'GET') {
       if (!admin) fail(403,'Owner access required.');
       const rows = await db.prepare("SELECT c.id, c.story, c.name, c.text, c.created_at, c.status, (SELECT COUNT(*) FROM reports r WHERE r.comment_id = c.id) AS reports FROM comments c WHERE c.status != 'deleted' ORDER BY c.created_at DESC LIMIT 100").all();
-      return reply({comments:rows.results});
+      const replies = await db.prepare("SELECT r.id, r.comment_id, r.name, r.text, r.created_at, r.status, (SELECT COUNT(*) FROM reply_reports p WHERE p.reply_id = r.id) AS reports FROM comment_replies r WHERE r.status != 'deleted' ORDER BY r.created_at DESC LIMIT 100").all();
+      return reply({comments:rows.results,replies:replies.results});
     }
     fail(404,'Not found.');
   } catch (error) {

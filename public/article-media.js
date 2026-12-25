@@ -11,5 +11,5 @@ export function renderArticleMedia(story, escape, description = story.title) {
   const supplied = suppliedImages[story.image];
   const alt = supplied?.alt || description;
   const enhanced = enhancedImages[story.image];
-  return `<img class="article-hero-image ${enhanced ? 'enhanced' : ''} ${story.portrait ? 'portrait' : ''} ${story.fit === 'contain' ? 'uncropped' : ''} ${story.tone || ''}" src="${image(story.image)}" alt="${escape(alt)}" width="1280" height="560"><p class="article-image-caption">${escape(alt)}${supplied ? '' : ' · From SUBTEXT, Volume 1, Issue 1'}${enhanced ? ` · AI-upscaled for web · <a href="${enhanced.original}" target="_blank" rel="noopener">Compare original ↗</a>` : ''}</p>`;
+  return `<img class="article-hero-image ${enhanced ? 'enhanced' : ''} ${story.portrait ? 'portrait' : ''} ${story.fit === 'contain' ? 'uncropped' : ''} ${story.tone || ''}" src="${image(story.image)}" alt="${escape(alt)}" width="1280" height="560"><p class="article-image-caption">${escape(alt)}${supplied ? '' : ' · From SUBTEXT, Volume 1, Issue 1'}</p>`;
 }

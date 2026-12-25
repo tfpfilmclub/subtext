@@ -34,7 +34,13 @@ shared=await call('/api/articles/piku',{method:'POST',token:first,body:{reaction
 assert.deepEqual((await call('/api/articles/piku',{method:'POST',token:first,body:{reaction:null}})).data.reactions,{like:0,love:0});
 assert.equal((await call('/api/comments',{method:'POST',token:first,body:{story:'piku',name:'Reader',text:'Spam',website:'bot'}})).status,400);
 const posted=await call('/api/comments',{method:'POST',token:first,body:{story:'piku',name:'পাঠক',text:'ভালো লাগল। <script>alert(1)</script>'}});assert.equal(posted.status,201);
-shared=await call('/api/articles/piku',{token:second});assert.equal(shared.data.totalComments,1);assert.equal(shared.data.comments[0].name,'পাঠক');assert.equal(shared.data.comments[0].canDelete,false);assert(!('visitor' in shared.data.comments[0]));
+shared=await call('/api/articles/piku',{token:second});assert.equal(shared.data.totalComments,1);assert.equal(shared.data.comments[0].name,'পাঠক');assert.equal(shared.data.comments[0].canDelete,false);assert(!('visitor' in shared.data.comments[0]));assert.deepEqual(shared.data.comments[0].reactions,{like:0,dislike:0});
+assert.equal((await call(`/api/comments/${posted.data.id}/reactions`,{method:'POST',token:second,body:{reaction:'like'}})).data.reactions.like,1);
+shared=await call('/api/articles/piku',{token:first});assert.equal(shared.data.comments[0].myReaction,null);assert.equal(shared.data.comments[0].reactions.like,1);
+const reply=await call(`/api/comments/${posted.data.id}/replies`,{method:'POST',token:second,body:{name:'Reply reader',text:'A thoughtful response.'}});assert.equal(reply.status,201);
+shared=await call('/api/articles/piku',{token:second});assert.equal(shared.data.comments[0].replies.length,1);assert.equal(shared.data.comments[0].replies[0].canDelete,true);assert(!('visitor' in shared.data.comments[0].replies[0]));
+assert.equal((await call(`/api/replies/${reply.data.id}/delete`,{method:'POST',token:first,body:{}})).status,403);
+assert.equal((await call(`/api/replies/${reply.data.id}/delete`,{method:'POST',token:second,body:{}})).status,200);
 assert.equal((await call(`/api/comments/${posted.data.id}/delete`,{method:'POST',token:second,body:{}})).status,403);
 for(const token of [second,await session(),await session()])assert.equal((await call(`/api/comments/${posted.data.id}/report`,{method:'POST',token,body:{}})).status,200);
 assert.equal((await call('/api/articles/piku')).data.totalComments,0,'Reported comments should be hidden');
